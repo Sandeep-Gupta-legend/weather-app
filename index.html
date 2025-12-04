@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather App</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="main">
+        <div class="firstdiv">
+            <div class="search-container">
+                <input type="text" id="cityname" class="cityname" placeholder="Enter city name...">
+                <button id="searchbtn">
+                    <i class="fas fa-search"></i> Search
+                </button>
+            </div>
+            <p>OR</p>
+            <button id="currloc">
+                <i class="fas fa-location-arrow"></i> Use Current Location
+            </button>
+        </div>
+        
+        <div class="seconddiv" id="seconddiv">
+            <!-- Weather info will be displayed here -->
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        const btn = document.getElementById('searchbtn')
+        const cityname = document.getElementById('cityname')
+        const api_key = 'ce94199c2e335458d4ce556a06af2ffb'
+        
+        // Default weather display on load
+        window.addEventListener('load', () => {
+            // Check if geolocation is available
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((position) => {
+                    let lati = position.coords.latitude
+                    let long = position.coords.longitude
+                    fetchdatabycoords(lati, long);
+                }, () => {
+                    // If user denies location or error, show default city
+                    fetchDefaultCity();
+                });
+            } else {
+                fetchDefaultCity();
+            }
+        });
+
+        async function fetchDefaultCity() {
+            try {
+                let res = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=London&appid=${api_key}&units=metric`);
+                let result = await res.json();
+                displayweather(result);
+            } catch(err) {
+                showError("Could not fetch weather data");
+            }
+        }
+
+        async function fetchdata(city) {
+            if (!city.trim()) {
+                showError("Please enter a city name");
+                return;
+            }
+            
+            showLoading();
+            
+            try {
+                let res = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${api_key}&units=metric`);
+                let result = await res.json();
+                
+                if (result.cod !== 200) {
+                    showError(result.message || "City not found");
+                    return;
+                }
+                
+                displayweather(result);
+                
+            } catch(err) {
+                showError("Failed to fetch weather data. Please try again.");
+                console.error(err);
+            }
+        }
+
+        async function fetchdatabycoords(lati, long) {
+            showLoading();
+            
+            try {
+                let res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lati}&lon=${long}&appid=${api_key}&units=metric`);
+                let result = await res.json();
+                
+                if (result.cod !== 200) {
+                    showError(result.message || "Location not found");
+                    return;
+                }
+                
+                displayweather(result);
+                
+            } catch(err) {
+                showError("Failed to fetch weather data for your location");
+                console.error(err);
+            }
+        }
+
+        btn.addEventListener("click", () => {
+            fetchdata(cityname.value);
+        });
+
+        cityname.addEventListener("keypress", (e) => {
+            if (e.key === "Enter") {
+                fetchdata(cityname.value);
+            }
+        });
+
+        function displayweather({name, main, wind, weather, sys}){
+            const date = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const formattedDate = date.toLocaleDateString('en-US', options);
+            
+            const div = `
+                <div id="weatherinfo">
+                    <div class="weather-header">
+                        <p id="city">${name}, ${sys.country}</p>
+                        <p class="date">${formattedDate}</p>
+                    </div>
+                    
+                    <div class="temp-container">
+                        <p id="temp">${Math.round(main.temp)}°C</p>
+                        <div class="weather-condition">
+                            <img src='https://openweathermap.org/img/wn/${weather[0].icon}@2x.png' 
+                                 alt="${weather[0].description}">
+                            <p class="description">${weather[0].description}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="feels-like">
+                        <p>Feels like: <span>${Math.round(main.feels_like)}°C</span></p>
+                        <p>High: <span>${Math.round(main.temp_max)}°C</span> | 
+                           Low: <span>${Math.round(main.temp_min)}°C</span></p>
+                    </div>
+                    
+                    <div class="otherinfo">
+                        <div class="wind">
+                            <div class="icon">
+                                <i class="fas fa-wind"></i>
+                            </div>
+                            <p>Wind Speed</p>
+                            <p class="value">${wind.speed} m/s</p>
+                            <p class="detail">Direction: ${getWindDirection(wind.deg)}</p>
+                        </div>
+                        <div class="wind">
+                            <div class="icon">
+                                <i class="fas fa-tachometer-alt"></i>
+                            </div>
+                            <p>Pressure</p>
+                            <p class="value">${main.pressure} hPa</p>
+                            <p class="detail">Sea level: ${main.sea_level || 'N/A'}</p>
+                        </div>
+                        <div class="wind">
+                            <div class="icon">
+                                <i class="fas fa-tint"></i>
+                            </div>
+                            <p>Humidity</p>
+                            <p class="value">${main.humidity}%</p>
+                            <p class="detail">Visibility: ${(wind.visibility/1000).toFixed(1)} km</p>
+                        </div>
+                    </div>
+                </div>`;
+            
+            document.getElementById('seconddiv').innerHTML = div;
+        }
+
+        function getWindDirection(degrees) {
+            const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+            const index = Math.round(degrees / 45) % 8;
+            return directions[index];
+        }
+
+        function showLoading() {
+            document.getElementById('seconddiv').innerHTML = `
+                <div class="loading">
+                    <i class="fas fa-sun fa-spin"></i>
+                    <p>Loading weather data...</p>
+                </div>
+            `;
+        }
+
+        function showError(message) {
+            document.getElementById('seconddiv').innerHTML = `
+                <div class="error-message">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <h2>${message}</h2>
+                    <p>Please try again or check your internet connection.</p>
+                </div>
+            `;
+        }
+
+        document.getElementById('currloc').addEventListener("click", () => {
+            if (!navigator.geolocation) {
+                showError("Geolocation is not supported by your browser");
+                return;
+            }
+            
+            document.getElementById('seconddiv').innerHTML = `
+                <div class="loading">
+                    <i class="fas fa-location-arrow fa-spin"></i>
+                    <p>Detecting your location...</p>
+                </div>
+            `;
+            
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    let lati = position.coords.latitude
+                    let long = position.coords.longitude
+                    fetchdatabycoords(lati, long);
+                },
+                (error) => {
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            showError("Location access denied. Please allow location access or search manually.");
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            showError("Location information unavailable.");
+                            break;
+                        case error.TIMEOUT:
+                            showError("Location request timed out.");
+                            break;
+                        default:
+                            showError("An unknown error occurred.");
+                            break;
+                    }
+                },
+                { timeout: 10000 }
+            );
+        });
+    </script>
+</body>
+</html>
