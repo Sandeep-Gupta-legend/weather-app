@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Weather App</title>
+
+    <!-- Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div class="main">
+    <h1 class="title">🌤 Weather App</h1>
+
+    <div class="firstdiv">
+        <div class="search-box">
+            <input
+                type="text"
+                id="cityname"
+                class="cityname"
+                placeholder="Enter city name..."
+            />
+            <button id="searchbtn">Search</button>
+        </div>
+
+        <p class="or-text">OR</p>
+
+        <button id="currloc" class="location-btn">
+            Use Current Location
+        </button>
+    </div>
+
+    <div class="seconddiv" id="seconddiv"></div>
+</div>
+
+<script>
+const btn = document.getElementById("searchbtn");
+const cityname = document.getElementById("cityname");
+const seconddiv = document.getElementById("seconddiv");
+
+const api_key = "ce94199c2e335458d4ce556a06af2ffb";
+
+/* Fetch by city */
+async function fetchData(city) {
+    if (!city) {
+        alert("Please enter a city name");
+        return;
+    }
+
+    try {
+        const res = await fetch(
+            `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${api_key}&units=metric`
+        );
+
+        const data = await res.json();
+
+        if (data.cod !== 200) {
+            seconddiv.innerHTML = `<p class="error">${data.message}</p>`;
+            return;
+        }
+
+        displayWeather(data);
+    } catch (error) {
+        alert("Something went wrong");
+    }
+}
+
+/* Fetch by coordinates */
+async function fetchByCoords(lat, lon) {
+    try {
+        const res = await fetch(
+            `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${api_key}&units=metric`
+        );
+
+        const data = await res.json();
+        displayWeather(data);
+    } catch (error) {
+        alert("Location access failed");
+    }
+}
+
+/* Display weather */
+function displayWeather({ name, main, wind, weather }) {
+    seconddiv.innerHTML = `
+        <div id="weatherinfo">
+            <h2 id="temp">${Math.round(main.temp)}°C</h2>
+            <p class="desc">${weather[0].description}</p>
+
+            <img 
+                src="https://openweathermap.org/img/wn/${weather[0].icon}@2x.png" 
+                alt="weather-icon"
+            />
+
+            <h3 id="city">${name}</h3>
+
+            <div class="otherinfo">
+                <div class="wind">
+                    <p>Wind</p>
+                    <span>${wind.speed} m/s</span>
+                </div>
+
+                <div class="wind">
+                    <p>Pressure</p>
+                    <span>${main.pressure} hPa</span>
+                </div>
+
+                <div class="wind">
+                    <p>Humidity</p>
+                    <span>${main.humidity}%</span>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+/* Events */
+btn.addEventListener("click", () => {
+    fetchData(cityname.value.trim());
+});
+
+document.getElementById("currloc").addEventListener("click", () => {
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            fetchByCoords(pos.coords.latitude, pos.coords.longitude);
+        },
+        () => alert("Please allow location access")
+    );
+});
+</script>
+
+</body>
+</html>
